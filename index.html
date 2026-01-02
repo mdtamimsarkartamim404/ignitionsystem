@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ইগনিশন সিস্টেম সিমুলেটর</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            background-color: #020617;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .glow-filter {
+            filter: drop-shadow(0 0 8px #38bdf8);
+        }
+        /* Mobile slider optimization */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            background: #3b82f6;
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+        /* Ensure SVG scales nicely */
+        svg {
+            max-height: 70vh;
+        }
+    </style>
+</head>
+<body class="text-slate-200">
+
+    <div class="flex flex-col min-h-screen overflow-x-hidden">
+        <!-- হেডার - Mobile Responsive Padding -->
+        <header class="p-3 md:p-4 border-b border-slate-800 flex flex-col sm:flex-row gap-3 justify-between items-center bg-slate-900/50 backdrop-blur-md sticky top-0 z-50">
+            <div class="flex items-center gap-3 w-full sm:w-auto">
+                <div class="p-2 bg-blue-500/20 rounded-lg text-blue-400">
+                    <i data-lucide="gauge" class="w-5 h-5 md:w-6 md:h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg md:text-2xl font-bold bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent">
+                        ইগনিশন কয়েল সিমুলেটর
+                    </h1>
+                    <p class="text-[9px] md:text-[10px] text-slate-500 font-black tracking-widest uppercase italic">ফায়ারিং অর্ডার: ১ — ৩ — ৪ — ২</p>
+                </div>
+            </div>
+            <button id="powerBtn" class="w-full sm:w-auto flex items-center justify-center gap-2 px-6 md:px-8 py-2 md:py-2.5 rounded-full font-black transition-all duration-300 transform active:scale-95 bg-green-600 shadow-[0_0_20px_rgba(22,163,74,0.4)] text-white text-sm md:text-base">
+                <i data-lucide="power" class="w-4 h-4 md:w-5 md:h-5"></i>
+                <span id="powerText">ইঞ্জিন চালু করুন</span>
+            </button>
+        </header>
+
+        <!-- সিমুলেশন এরিয়া - Flexible height for mobile -->
+        <main class="relative flex-1 flex items-center justify-center p-2 md:p-4 min-h-[350px] md:min-h-[500px] bg-[radial-gradient(circle_at_center,_#0f172a_0%,_#020617_100%)]">
+            <svg id="simSvg" viewBox="0 0 800 500" class="w-full h-auto max-w-5xl drop-shadow-2xl">
+                <defs>
+                    <filter id="main-glow">
+                        <feGaussianBlur stdDeviation="4" result="blur" />
+                        <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                    </filter>
+                </defs>
+
+                <!-- লো টেনশন ওয়্যারিং -->
+                <g stroke-width="4" fill="none" stroke-linecap="round">
+                    <path id="wireBatToCoil" d="M 60 420 L 60 160 L 200 160" stroke="#1e293b" />
+                    <path id="wireCoilToPoints" d="M 320 180 L 320 340 L 400 340" stroke="#1e293b" />
+                </g>
+
+                <!-- হাই ভোল্টেজ লাইন -->
+                <path id="htMainLead" d="M 260 265 Q 340 265 435 210" stroke="#1e293b" stroke-width="10" fill="none" />
+
+                <!-- ব্যাটারি -->
+                <g transform="translate(20, 420)">
+                    <rect width="80" height="60" rx="4" fill="#1e293b" stroke="#334155" />
+                    <rect x="10" y="-8" width="15" height="10" fill="#ef4444" />
+                    <rect x="55" y="-8" width="15" height="10" fill="#3b82f6" />
+                    <text x="40" y="35" text-anchor="middle" fill="white" font-size="10" font-weight="bold">12V BATTERY</text>
+                </g>
+
+                <!-- ইগনিশন কয়েল -->
+                <g transform="translate(200, 100)">
+                    <rect width="120" height="180" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2" />
+                    <text x="60" y="20" text-anchor="middle" fill="white" font-size="10" font-weight="900">Ignition Coil</text>
+                    <rect x="52" y="40" width="16" height="110" fill="#475569" rx="2" />
+                    <g id="primaryWindings"></g>
+                    <g id="secondaryWindings" transform="translate(5, 0)"></g>
+                    <circle cx="60" cy="165" r="15" fill="#020617" stroke="#334155" />
+                </g>
+
+                <!-- পয়েন্ট/ক্যাম -->
+                <g transform="translate(400, 310)">
+                    <rect width="100" height="60" rx="4" fill="#1e293b" stroke="#475569" />
+                    <g id="camGroup" transform-origin="50 30">
+                        <rect x="35" y="15" width="30" height="30" rx="8" fill="#64748b" />
+                    </g>
+                    <line id="pointsArm" x1="10" y1="30" x2="35" y2="30" stroke="#f8fafc" stroke-width="4" />
+                    <text x="50" y="75" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="bold">POINTS</text>
+                </g>
+
+                <!-- ডিস্ট্রিবিউটর -->
+                <g transform="translate(520, 180)">
+                    <circle r="90" fill="#1e293b" stroke="#334155" stroke-width="2" />
+                    <g id="distTerminals"></g>
+                    <g id="rotorGroup" transform-origin="0 0">
+                        <line x1="0" y1="0" x2="65" y2="0" stroke="#ef4444" stroke-width="12" stroke-linecap="round" />
+                        <rect x="60" y="-7" width="14" height="14" fill="#7dd3fc" />
+                    </g>
+                    <text x="0" y="115" text-anchor="middle" fill="white" font-size="11" font-weight="900">Distributor</text>
+                </g>
+
+                <g id="htLeads" fill="none"></g>
+                <g id="plugsGroup"></g>
+            </svg>
+        </main>
+
+        <!-- বিস্তারিত বিবরণী - Improved Layout for Mobile -->
+        <section class="bg-slate-900 border-t border-slate-800 p-4 md:p-6 space-y-8 pb-10">
+            <div class="max-w-7xl mx-auto flex flex-col xl:flex-row gap-6 md:gap-8 items-start">
+                
+                <!-- কন্ট্রোলস -->
+                <div class="w-full xl:w-1/3 space-y-6">
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-end">
+                            <label class="text-xs md:text-sm font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                                <i data-lucide="activity" class="w-3.5 h-3.5 md:w-4 md:h-4 text-blue-500"></i> ইঞ্জিনের গতি (RPM)
+                            </label>
+                            <span id="rpmDisplay" class="text-2xl md:text-3xl font-mono font-black text-blue-400 tracking-tighter">100</span>
+                        </div>
+                        <input type="range" id="rpmSlider" min="20" max="1000" step="10" value="100" class="w-full h-2 md:h-3 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-2 md:gap-3 text-center">
+                        <div class="p-3 md:p-4 bg-slate-950 rounded-xl border border-slate-800">
+                            <span class="text-[9px] md:text-[10px] text-slate-500 uppercase font-black block mb-1">ফায়ারিং অর্ডার</span>
+                            <span class="text-base md:text-lg font-black text-slate-300">১ - ৩ - ৪ - ২</span>
+                        </div>
+                        <div class="p-3 md:p-4 bg-slate-950 rounded-xl border border-slate-800">
+                            <span class="text-[9px] md:text-[10px] text-slate-500 uppercase font-black block mb-1">পয়েন্ট অবস্থা</span>
+                            <span id="pointsStatus" class="text-base md:text-lg font-black text-slate-700">বন্ধ</span>
+                        </div>
+                        <div id="coilStatusCard" class="p-3 md:p-4 bg-slate-950 rounded-xl border border-slate-800 flex flex-col items-center transition-all">
+                            <i data-lucide="zap" id="zapIcon" class="w-4 h-4 md:w-5 md:h-5 text-slate-800"></i>
+                            <span class="text-[9px] md:text-[10px] text-slate-500 uppercase font-black mt-1">কয়েল আউটপুট</span>
+                            <span id="voltageDisplay" class="text-base md:text-lg font-black font-mono text-slate-700">০ ভোল্ট</span>
+                        </div>
+                        <div class="p-3 md:p-4 bg-slate-950 rounded-xl border border-slate-800 flex flex-col items-center">
+                            <span class="text-[9px] md:text-[10px] text-slate-500 uppercase font-black mb-1">সক্রিয় প্লাগ</span>
+                            <span id="activePlugText" class="text-base md:text-lg font-black text-slate-700">অপেক্ষা</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- বিস্তারিত বাংলা বিবরণ - Mobile Stacking -->
+                <div class="w-full xl:w-2/3 bg-slate-950/40 rounded-2xl md:rounded-3xl border border-slate-800 p-5 md:p-8 space-y-6 md:space-y-8 backdrop-blur-md">
+                    <div class="flex items-center gap-3 border-b border-slate-800 pb-4 md:pb-5">
+                        <div class="p-2 bg-blue-500/10 rounded-xl text-blue-400">
+                            <i data-lucide="book-open" class="w-5 h-5 md:w-6 md:h-6"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base md:text-lg font-bold text-slate-100 uppercase tracking-wide">ইগনিশন কয়েলের ভেতরের কাজ</h3>
+                            <p class="text-[10px] md:text-[11px] text-slate-500 font-bold uppercase tracking-tight">ধাপে ধাপে বিস্তারিত বর্ণনা (Step-by-Step Guide)</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10">
+                        <div class="space-y-6 md:space-y-8">
+                            <div class="flex gap-4 md:gap-5">
+                                <div class="h-8 w-8 md:h-10 md:w-10 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0 font-black text-xs md:text-base shadow-lg shadow-blue-500/5">১</div>
+                                <div class="space-y-1 md:space-y-2">
+                                    <h4 class="font-bold text-slate-300 text-xs md:text-sm border-l-2 border-yellow-500 pl-3 uppercase">প্রাইমারি কয়েল</h4>
+                                    <p class="text-slate-400 text-xs md:text-sm leading-relaxed">ব্যাটারি থেকে ১২ ভোল্ট কারেন্ট কয়েলের প্রাইমারি ওয়াইন্ডিংয়ে আসে। এটি মোটা তারের এবং এর পাক সংখ্যা কম থাকে।</p>
+                                </div>
+                            </div>
+                            <div class="flex gap-4 md:gap-5">
+                                <div class="h-8 w-8 md:h-10 md:w-10 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0 font-black text-xs md:text-base shadow-lg shadow-blue-500/5">২</div>
+                                <div class="space-y-1 md:space-y-2">
+                                    <h4 class="font-bold text-slate-300 text-xs md:text-sm border-l-2 border-yellow-500 pl-3 uppercase">চৌম্বক ক্ষেত্র তৈরি</h4>
+                                    <p class="text-slate-400 text-xs md:text-sm leading-relaxed">পয়েন্ট যখন বন্ধ থাকে, তখন প্রাইমারি কয়েলের মধ্য দিয়ে বিদ্যুৎ প্রবাহিত হয়ে একটি শক্তিশালী চৌম্বক ক্ষেত্র তৈরি করে।</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="space-y-6 md:space-y-8">
+                            <div class="flex gap-4 md:gap-5">
+                                <div class="h-8 w-8 md:h-10 md:w-10 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0 font-black text-xs md:text-base shadow-lg shadow-blue-500/5">৩</div>
+                                <div class="space-y-1 md:space-y-2">
+                                    <h4 class="font-bold text-slate-300 text-xs md:text-sm border-l-2 border-blue-400 pl-3 uppercase">সেকেন্ডারি কয়েল</h4>
+                                    <p class="text-slate-400 text-xs md:text-sm leading-relaxed">এটি অনেক চিকন তারের তৈরি এবং এতে হাজার হাজার পাক থাকে। প্রাইমারি কয়েলের চৌম্বক ক্ষেত্র যখন ভেঙে যায়, তখন এখানে উচ্চ ভোল্টেজ তৈরি হয়।</p>
+                                </div>
+                            </div>
+                            <div class="flex gap-4 md:gap-5">
+                                <div class="h-8 w-8 md:h-10 md:w-10 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0 font-black text-xs md:text-base shadow-lg shadow-blue-500/5">৪</div>
+                                <div class="space-y-1 md:space-y-2">
+                                    <h4 class="font-bold text-slate-300 text-xs md:text-sm border-l-2 border-blue-400 pl-3 uppercase">ইন্ডাকশন</h4>
+                                    <p class="text-slate-400 text-xs md:text-sm leading-relaxed">পয়েন্ট খোলার সাথে সাথে ১২ ভোল্ট কারেন্ট সেকেন্ডারি কয়েলে প্রায় ২৫,০০০ ভোল্টে রূপান্তরিত হয় যা ডিস্ট্রিবিউটরে চলে যায়।</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-500/5 border border-blue-500/20 p-4 md:p-5 rounded-xl md:rounded-2xl flex items-start gap-3 md:gap-4 shadow-inner">
+                        <i data-lucide="alert-circle" class="w-4 h-4 md:w-5 md:h-5 text-blue-500 shrink-0 mt-0.5"></i>
+                        <p class="text-[10px] md:text-[12px] text-blue-300/80 leading-relaxed font-medium italic">
+                            প্রযুক্তিগত তথ্য: ইগনিশন কয়েল মূলত একটি স্টেপ-আপ ট্রান্সফরমার। প্রাইমারি ও সেকেন্ডারি কয়েলের পাক সংখ্যার অনুপাতের কারণেই ভোল্টেজ এত গুণ বেড়ে যায়।
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        let rpm = 100;
+        let isOn = false;
+        let rotation = 0;
+        let lastTime = performance.now();
+        const firingOrder = [0, 2, 3, 1];
+        const colors = { lt: '#fbbf24', ht: '#38bdf8', htGlow: '#7dd3fc' };
+
+        const powerBtn = document.getElementById('powerBtn');
+        const powerText = document.getElementById('powerText');
+        const rpmSlider = document.getElementById('rpmSlider');
+        const rpmDisplay = document.getElementById('rpmDisplay');
+        const pointsStatus = document.getElementById('pointsStatus');
+        const voltageDisplay = document.getElementById('voltageDisplay');
+        const activePlugText = document.getElementById('activePlugText');
+        const zapIcon = document.getElementById('zapIcon');
+        const coilStatusCard = document.getElementById('coilStatusCard');
+        const wireBatToCoil = document.getElementById('wireBatToCoil');
+        const wireCoilToPoints = document.getElementById('wireCoilToPoints');
+        const htMainLead = document.getElementById('htMainLead');
+        const rotorGroup = document.getElementById('rotorGroup');
+        const camGroup = document.getElementById('camGroup');
+        const pointsArm = document.getElementById('pointsArm');
+
+        function initSvgContent() {
+            const primaryG = document.getElementById('primaryWindings');
+            for(let i=0; i<5; i++) {
+                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                path.setAttribute("d", `M 40 ${50 + i * 15} Q 60 ${45 + i * 15} 80 ${50 + i * 15}`);
+                path.setAttribute("fill", "none");
+                path.classList.add("primary-winding");
+                primaryG.appendChild(path);
+            }
+
+            const secondaryG = document.getElementById('secondaryWindings');
+            for(let i=0; i<12; i++) {
+                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                path.setAttribute("d", `M 50 ${45 + i * 6} Q 60 ${42 + i * 6} 70 ${45 + i * 6}`);
+                path.setAttribute("fill", "none");
+                path.classList.add("secondary-winding");
+                secondaryG.appendChild(path);
+            }
+
+            const distG = document.getElementById('distTerminals');
+            for(let i=0; i<4; i++) {
+                const angle = (i * Math.PI / 2);
+                const x = Math.cos(angle) * 68;
+                const y = Math.sin(angle) * 68;
+                const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                circle.setAttribute("cx", x); circle.setAttribute("cy", y);
+                circle.setAttribute("r", "14"); circle.setAttribute("fill", "#020617");
+                circle.setAttribute("stroke", "#334155"); circle.id = `term-${firingOrder[i]}`;
+                distG.appendChild(circle);
+
+                const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                text.setAttribute("x", Math.cos(angle) * 45); text.setAttribute("y", Math.sin(angle) * 45);
+                text.setAttribute("text-anchor", "middle"); text.setAttribute("dominant-baseline", "middle");
+                text.setAttribute("fill", "#64748b"); text.setAttribute("font-size", "12");
+                text.setAttribute("font-weight", "bold"); text.textContent = firingOrder[i] + 1;
+                distG.appendChild(text);
+            }
+
+            const leadsG = document.getElementById('htLeads');
+            for(let i=0; i<4; i++) {
+                const angle = (i * Math.PI / 2);
+                const startX = 520 + Math.cos(angle) * 68;
+                const startY = 180 + Math.sin(angle) * 68;
+                const targetIdx = firingOrder[i];
+                const endX = 720; const endY = 80 + targetIdx * 100;
+                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                path.setAttribute("d", `M ${startX} ${startY} C ${startX + 40} ${startY}, ${endX - 80} ${endY}, ${endX} ${endY}`);
+                path.setAttribute("stroke", "#1e293b"); path.setAttribute("stroke-width", "6");
+                path.id = `lead-${targetIdx}`;
+                leadsG.appendChild(path);
+            }
+
+            const plugsG = document.getElementById('plugsGroup');
+            for(let i=0; i<4; i++) {
+                const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                g.setAttribute("transform", `translate(720, ${70 + i * 100})`);
+                const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                rect.setAttribute("width", "50"); rect.setAttribute("height", "24");
+                rect.setAttribute("fill", "#1e293b"); rect.setAttribute("rx", "2");
+                rect.setAttribute("stroke", "#334155");
+                const spark = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                spark.setAttribute("cx", "72"); spark.setAttribute("cy", "12");
+                spark.setAttribute("r", "18"); spark.setAttribute("fill", colors.ht);
+                spark.setAttribute("fill-opacity", "0"); spark.id = `spark-${i}`;
+                const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                text.setAttribute("x", "25"); text.setAttribute("y", "-10");
+                text.setAttribute("text-anchor", "middle"); text.setAttribute("fill", "#94a3b8");
+                text.setAttribute("font-size", "11"); text.setAttribute("font-weight", "black");
+                text.textContent = `PLUG ${i+1}`;
+                g.appendChild(rect); g.appendChild(spark); g.appendChild(text);
+                plugsG.appendChild(g);
+            }
+        }
+
+        powerBtn.addEventListener('click', () => {
+            isOn = !isOn;
+            powerBtn.className = `w-full sm:w-auto flex items-center justify-center gap-2 px-6 md:px-8 py-2 md:py-2.5 rounded-full font-black transition-all duration-300 transform active:scale-95 ${isOn ? 'bg-red-500 shadow-[0_0_25px_rgba(239,68,68,0.5)] text-white' : 'bg-green-600 shadow-[0_0_25px_rgba(22,163,74,0.5)] text-white'} text-sm md:text-base`;
+            powerText.textContent = isOn ? 'ইঞ্জিন বন্ধ করুন' : 'ইঞ্জিন চালু করুন';
+            if(!isOn) resetVisuals();
+        });
+
+        rpmSlider.addEventListener('input', (e) => {
+            rpm = parseInt(e.target.value);
+            rpmDisplay.textContent = rpm;
+        });
+
+        function resetVisuals() {
+            document.querySelectorAll('[id^="spark-"]').forEach(s => s.setAttribute("fill-opacity", "0"));
+            document.querySelectorAll('[id^="lead-"]').forEach(l => l.setAttribute("stroke", "#1e293b"));
+            document.querySelectorAll('[id^="term-"]').forEach(t => t.setAttribute("fill", "#020617"));
+            pointsStatus.textContent = 'বন্ধ'; pointsStatus.className = 'text-base md:text-lg font-black text-slate-700';
+            voltageDisplay.textContent = '০ ভোল্ট'; voltageDisplay.className = 'text-base md:text-lg font-black font-mono text-slate-700';
+            activePlugText.textContent = 'অপেক্ষা'; activePlugText.className = 'text-base md:text-lg font-black text-slate-700';
+            zapIcon.setAttribute("class", "w-4 h-4 md:w-5 md:h-5 text-slate-800");
+            coilStatusCard.className = "p-3 md:p-4 bg-slate-950 rounded-xl border border-slate-800 flex flex-col items-center transition-all";
+        }
+
+        function update(time) {
+            const deltaTime = time - lastTime;
+            lastTime = time;
+            if (isOn) {
+                const degreesPerMs = (rpm / 60) * 360 * 0.5 / 1000;
+                rotation = (rotation + degreesPerMs * deltaTime) % 360;
+                const sector = Math.floor(rotation / 90);
+                const quadrantAngle = rotation % 90;
+                const isClosed = quadrantAngle > 15;
+                const activePlug = quadrantAngle < 12 ? firingOrder[sector] : null;
+
+                camGroup.setAttribute("transform", `rotate(${rotation * 4})`);
+                rotorGroup.setAttribute("transform", `rotate(${rotation})`);
+                pointsArm.setAttribute("y2", isClosed ? "30" : "18");
+                
+                const ltColor = colors.lt; const htColor = colors.ht; const idleColor = "#1e293b";
+                wireBatToCoil.setAttribute("stroke", ltColor);
+                wireCoilToPoints.setAttribute("stroke", isClosed ? ltColor : idleColor);
+                htMainLead.setAttribute("stroke", activePlug !== null ? htColor : idleColor);
+                if(activePlug !== null) htMainLead.setAttribute("filter", "url(#main-glow)");
+                else htMainLead.removeAttribute("filter");
+
+                document.querySelectorAll(".primary-winding").forEach(w => w.setAttribute("stroke", isClosed ? ltColor : "#334155"));
+                document.querySelectorAll(".secondary-winding").forEach(w => w.setAttribute("stroke", activePlug !== null ? htColor : idleColor));
+
+                for(let i=0; i<4; i++) {
+                    const lead = document.getElementById(`lead-${i}`);
+                    const spark = document.getElementById(`spark-${i}`);
+                    const term = document.getElementById(`term-${i}`);
+                    if(activePlug === i) {
+                        lead.setAttribute("stroke", htColor); lead.setAttribute("stroke-width", "10");
+                        spark.setAttribute("fill-opacity", "0.4"); spark.setAttribute("filter", "url(#main-glow)");
+                        term.setAttribute("fill", htColor);
+                    } else {
+                        lead.setAttribute("stroke", idleColor); lead.setAttribute("stroke-width", "6");
+                        spark.setAttribute("fill-opacity", "0"); spark.removeAttribute("filter");
+                        term.setAttribute("fill", "#020617");
+                    }
+                }
+
+                pointsStatus.textContent = isClosed ? 'বন্ধ' : 'খোলা';
+                pointsStatus.className = `text-base md:text-lg font-black ${isClosed ? 'text-yellow-500' : 'text-slate-500'}`;
+                
+                if(activePlug !== null) {
+                    voltageDisplay.textContent = '২৫,০০০ ভোল্ট'; voltageDisplay.className = 'text-base md:text-lg font-black font-mono text-blue-400';
+                    activePlugText.textContent = `প্লাগ ${activePlug + 1}`; activePlugText.className = 'text-base md:text-lg font-black text-blue-400';
+                    zapIcon.setAttribute("class", "w-4 h-4 md:w-5 md:h-5 text-blue-400 animate-bounce");
+                    coilStatusCard.className = "p-3 md:p-4 bg-blue-500/10 rounded-xl border border-blue-500/50 flex flex-col items-center transition-all shadow-lg shadow-blue-500/10";
+                } else {
+                    voltageDisplay.textContent = '০ ভোল্ট'; voltageDisplay.className = 'text-base md:text-lg font-black font-mono text-slate-700';
+                    activePlugText.textContent = 'অপেক্ষা'; activePlugText.className = 'text-base md:text-lg font-black text-slate-700';
+                    zapIcon.setAttribute("class", "w-4 h-4 md:w-5 md:h-5 text-slate-800");
+                    coilStatusCard.className = "p-3 md:p-4 bg-slate-950 rounded-xl border border-slate-800 flex flex-col items-center transition-all";
+                }
+            }
+            requestAnimationFrame(update);
+        }
+
+        initSvgContent();
+        requestAnimationFrame(update);
+    </script>
+</body>
+</html>
